@@ -101,7 +101,7 @@ reset_env() {
     INNER_SCRIPT_PATH CT_HOSTNAME CT_USER_HOME NON_INTERACTIVE TZ_VALUE TTYD_VERSION \
     DNS_FAIL_N FAIL_HEALTH FAIL_HEALTH_INNER FAIL_APT FAIL_SYSTEMCTL FAIL_SERVICE FAIL_NGINX BAD_V2_SUM \
     PVEAM_EMPTY PVEAM_NO13 DNS_WAIT_SLEEP V2_WAIT_RETRIES V2_WAIT_SLEEP FAIL_TTYD_AUTH \
-    FAIL_DIFF 2>/dev/null || true
+    FAIL_DIFF PVESM_THIN_FULL PVESM_NONE_FIT 2>/dev/null || true
   return 0
 }
 
@@ -161,7 +161,7 @@ expect_contains "Summary CTID" "$OUT" "CTID: 102"
 expect_contains "Summary Root-PW" "$OUT" "Root-PW"
 expect_contains "Summary Projekt" "$OUT" "$PROJECTS_ROOT/demo"
 expect_calls "CT 102 erstellt (Auto-ID)" "create 102"
-expect_contains "Thin-Pool bevorzugt (local-lvm)" "$(cat "$SB/state/create-args.txt")" "--rootfs local-lvm:20"
+expect_contains "Thin-Pool bevorzugt (local-lvm)" "$(cat "$SB/state/create-args.txt")" "--rootfs local-lvm:8"
 expect_contains "unprivileged 1" "$(cat "$SB/state/create-args.txt")" "--unprivileged 1"
 expect_contains "features nesting+keyctl" "$(cat "$SB/state/create-args.txt")" "--features nesting=1,keyctl=1"
 expect_contains "onboot 1" "$(cat "$SB/state/create-args.txt")" "--onboot 1"
@@ -282,11 +282,22 @@ run_case "install_kein_template_stirbt" 'bash "$INSTALLER"' '' 'PVEAM_EMPTY=1'
 expect_rc "rc nz" nz "$RC"
 expect_contains "Template-Fehler" "$OUT" "Kein debian-13/debian-12-standard Template"
 
+run_case "install_thin_zu_voll_nutzt_dir_storage" 'bash "$INSTALLER"' '' 'PVESM_THIN_FULL=1'
+expect_rc "rc=0" 0 "$RC"
+expect_contains "Warnung Thin-Pool zu voll" "$OUT" "Thin-Pool(s) zu voll"
+expect_contains "Fallback auf local:8" "$(cat "$SB/state/create-args.txt")" "--rootfs local:8"
+
+run_case "install_kein_storage_mit_platz_stirbt" 'bash "$INSTALLER"' '' 'PVESM_NONE_FIT=1'
+expect_rc "rc nz" nz "$RC"
+expect_contains "Platz-Fehler" "$OUT" "Kein Storage hat genug Platz für 8 GB"
+expect_no_calls "kein create" "create 102"
+
 run_case "install_env_overrides_CPU_RAM_DISK_STORAGE" 'CPU=4 RAM=4096 DISK=40 STORAGE=local bash "$INSTALLER"'
 expect_rc "rc=0" 0 "$RC"
 expect_contains "override cores" "$(cat "$SB/state/create-args.txt")" "--cores 4"
 expect_contains "override memory" "$(cat "$SB/state/create-args.txt")" "--memory 4096"
 expect_contains "override rootfs local:40" "$(cat "$SB/state/create-args.txt")" "--rootfs local:40"
+expect_contains "Warnung zu wenig Platz (vorgegeben)" "$OUT" "nur 34 GB frei"
 
 run_case "install_--with-claude" 'bash "$INSTALLER" --with-claude'
 expect_rc "rc=0" 0 "$RC"

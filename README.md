@@ -1,6 +1,6 @@
-# 🎬 v2-Proxmox
+# 🎬 V2-VideoServer (v2-Proxmox)
 
-**Repository:** [github.com/HatchetMan111/v2-Proxmox](https://github.com/HatchetMan111/v2-Proxmox) · **Upstream:** [agentnativeinc/v2](https://github.com/agentnativeinc/v2) (MIT)
+**Repository:** [github.com/HatchetMan111/V2-VideoServer](https://github.com/HatchetMan111/V2-VideoServer) · **Upstream:** [agentnativeinc/v2](https://github.com/agentnativeinc/v2) (MIT)
 
 **Version control für Video-Projekte mit Coding-Agenten – als Proxmox-LXC mit Browser-Oberfläche und Web-Terminal.**
 
@@ -27,20 +27,20 @@ Dieser Installer packt v2 in einen **unprivilegierten Debian-13-LXC** und macht 
 Auf dem **Proxmox-Host als root** (Proxmox-Shell oder `sudo -i`):
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)"
 ```
 
 Mit Optionen (direkt hinter dem schließenden Anführungszeichen):
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)" -- --with-claude
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)" -- --with-claude
 ```
 
 Das Script fragt im Terminal nach CT-ID, CPU, RAM, Disk, unprivileged, optional statischer IP und Root-Passwort (Enter = Defaults). Nicht-interaktiv:
 
 ```bash
-CTID=150 CPU=2 RAM=2048 DISK=20 CT_PASSWORD='MeinSicheresPW' \
-  bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)" -- --non-interactive
+CTID=150 CPU=2 RAM=2048 DISK=8 CT_PASSWORD='MeinSicheresPW' \
+  bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)" -- --non-interactive
 ```
 
 **Vorher:** Backup/Snapshot der bestehenden CTs/VMs bzw. der PVE-Konfiguration machen – der Installer legt einen neuen Container an und fasst bestehende nicht an.
@@ -50,7 +50,7 @@ CTID=150 CPU=2 RAM=2048 DISK=20 CT_PASSWORD='MeinSicheresPW' \
 ## Was das Script tut
 
 1. **Prüft** root, `pct`/`pveam`, freie CT-ID (Default: nächste freie ab `pvesh get /cluster/nextid`), belegte IDs in `pct` **und** `qm`; bricht ab, wenn es schon einen CT mit Hostname `v2` gibt (Hinweis auf `--update`).
-2. **Wählt Storage** über `pvesm status --content rootdir`: Thin-Pools (`lvmthin`, `zfspool`, `btrfs`) zuerst, sonst `dir`/`lvm` mit Warnung; Host-Root wird nicht blind genommen.
+2. **Wählt Storage** über `pvesm status --content rootdir`: berücksichtigt nur `active`-Storages und prüft, ob **genug freier Platz** für `DISK` vorhanden ist. Thin-Pools (`lvmthin`, `zfspool`, `btrfs`) werden bevorzugt – aber nur, wenn sie genug Platz haben; sonst `dir`/`lvm` mit Warnung. Hat keiner genug Platz, bricht das Script mit klarer Meldung ab, statt einen fast vollen Pool zu überziehen.
 3. **Wählt Template**: `debian-13-standard` (Fallback `debian-12-standard`), lädt es per `pveam download local`.
 4. **Legt den LXC an**: Hostname `v2`, `--unprivileged`, `--features nesting=1,keyctl=1`, `--onboot 1`, `--start 1`, optional statische IP statt DHCP. Wartet auf Start, IPv4 und funktionierendes DNS (Fallback-Nameserver `1.1.1.1`/`8.8.8.8`, wenn DHCP-DNS nicht antwortet).
 5. **Installiert im CT**: `git`, `ffmpeg`, `curl`, `ca-certificates`, `nginx`, `tmux`, `procps`, `iproute2` und den User `v2` (`/home/v2`).
@@ -80,8 +80,8 @@ Browser ──► :8091  ttyd  ──►  bash/tmux als User v2               (v
 
 | Lastprofil | vCPU | RAM | Disk |
 |---|---|---|---|
-| Demo / kleine Projekte, wenig Footage | 1 | 1024 MB | 10–20 GB |
-| **Standard (Default): ffmpeg-Probing, nginx, ttyd, etwas Footage** | **2** | **2048 MB** | **20 GB** |
+| Demo / kleine Projekte, wenig Footage | 1 | 1024 MB | 6–8 GB |
+| **Standard (Default): ffmpeg-Probing, nginx, ttyd, Demo-Projekt** | **2** | **2048 MB** | **8 GB** |
 | Große Footage/Screenshots, mehrere Renders, Agent im CT | 2–4 | 4096 MB | 40 GB+ |
 
 Disk ist der kritische Faktor: v2 speichert **jede** Version von Renders und Footage im `.v2/objects`-Store. Rechne mit „Anzahl Versionen × Render-Größe“. Disk lässt sich später vergrößern:
@@ -115,7 +115,7 @@ pct resize <CTID> rootfs +20G
 ## Schritt für Schritt nach dem Paste
 
 1. **Abfragen** (interaktiv): CT-ID (Default nächste freie), CPU, RAM, Disk, unprivileged (`j`, Default), statische IP (leer = DHCP), Root-Passwort (leer = generieren). In der Proxmox-Shell sind die Defaults mit Enter bestätigt.
-2. **Storage + Template**: Thin-Pool wird automatisch bevorzugt, Debian-13-Template heruntergeladen (kurz).
+2. **Storage + Template**: Storage mit genug freiem Platz wird automatisch gewählt (Thin-Pool bevorzugt, sonst `dir`/`lvm` mit Warnung), Debian-13-Template heruntergeladen (kurz).
 3. **Container** wird angelegt und gestartet; IP und DNS werden abgewartet.
 4. **Installation im CT**: Pakete, User `v2`, v2-Binary (Download ~10 MB, SHA-256), ttyd (~1 MB), Demo-Projekt mit Testvideo.
 5. **Dienste** werden aktiviert, gestartet und vom Host geprüft. Bei einem Fehler bleiben CT und Logs zur Diagnose stehen; das Script zeigt die volle Fehlerkette (Exit-Code, Zeile, Befehl, Phase, letzte Container-Ausgabe, `journalctl`-Auszug).
@@ -206,13 +206,13 @@ claude        # Agent arbeitet im Projekt; AGENTS.md lehrt ihn v2 save/diff/comm
 
 ```bash
 # Update (Binary neu laden + Units/nginx auffrischen; Projekte & Passwörter bleiben)
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)" -- --update
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)" -- --update
 
 # Status
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)" -- --status
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)" -- --status
 
 # Komplett löschen (inkl. Projekte/Versionen im CT)
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)" -- --uninstall
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)" -- --uninstall
 
 # Manuell (ohne Script)
 pct stop <CTID> && pct destroy <CTID> --purge
@@ -245,6 +245,7 @@ Der Installer merkt sich keinen Zustand auf dem Host außer dem CT selbst; wiede
 | Demo-Projekt weg / eigenes Projekt | Der Installer legt `/srv/v2/projects/demo` nur bei Neuinstallation an; `--update` lässt Projekte unangetastet, der Diff-Dienst liest immer `V2_PROJECT_DIR`. |
 | `v2 init` verweigert den Ordner | `v2 init` lehnt `/`, `/home`, `~`, Desktop, Documents, Downloads, `/tmp` ab. Einen eigenen Unterordner anlegen: `mkdir -p /srv/v2/projects/mein-video && cd $_ && v2 init`. |
 | Speicher voll | Jede Version speichert Renders/Footage im `.v2/objects`-Store. `pct resize <CTID> rootfs +20G`, danach Dateisystem im CT erweitern; alte Versionen bleiben absichtlich erhalten. `v2 log` zeigt die Versionen, `v2 restore vN` holt jede zurück. |
+| „Kein Storage hat genug Platz für … GB“ | Der Installer prüft den freien Platz aller aktiven `rootdir`-Storages. Entweder `DISK` kleiner setzen (z. B. `DISK=6`), Platz auf dem Pool schaffen oder bewusst `STORAGE=<name>` vorgeben (dann nur Warnung). Fast volle Thin-Pools werden nicht mehr automatisch überzogen; bei zu vollem Thin-Pool fällt das Script auf ein aktives `dir`-Storage mit genug Platz zurück. |
 | `v2`/`claude` im ttyd nicht gefunden | `/usr/local/bin` ist Standard-PATH; `claude` liegt in `/home/v2/.local/bin` und wird über `/home/v2/.bashrc` ergänzt (bei `--with-claude`). Nach Installation einmal neu anmelden bzw. `exec bash -l`. |
 | `v2 login` bleibt hängen / Code abgelaufen | Login druckt URL + Code, wartet max. 10 Minuten. Im Browser bestätigen; danach `v2 push`. Bei Abbruch einfach erneut `v2 login`. |
 | `v2 update` als User `v2` scheitert | `/usr/local/bin/v2` ist root-eigen; Update über das Installer-`--update` vom Host oder `pct exec <CTID> -- v2 update` als root. |
@@ -262,7 +263,7 @@ Der Mock-Harness läuft ohne Proxmox-Host und ohne root (nutzt `unshare -rm` als
 bash tests/run-harness.sh
 ```
 
-Abgedeckt: Install happy path (Auto-ID, Thin-Storage, Flags, Dateien, Summary), `--ctid`, statische IP mit/ohne Gateway, doppelter Hostname, belegte ID, fehlendes `pct`, SHA-256-Mismatch, apt-Fehlerkette, Health-/nginx-/Dienst-/ttyd-Auth-Fehler, Template-Fallback 13→12, leere Template-Liste, Env-Overrides, `--with-claude`, DNS-Fallback, Versions-Pin, unbekannte Option, Update (erhält Config/Passwort, startet gestoppten CT), Update ohne CT/unbekannte ID, Status, Uninstall (`JA`/`nein`/EOF/`--force`), `bash -c "$0"`-Fallback und `--help`.
+Abgedeckt: Install happy path (Auto-ID, Thin-Storage, Flags, Dateien, Summary), `--ctid`, statische IP mit/ohne Gateway, doppelter Hostname, belegte ID, fehlendes `pct`, SHA-256-Mismatch, apt-Fehlerkette, Health-/nginx-/Dienst-/ttyd-Auth-Fehler, Template-Fallback 13→12, leere Template-Liste, Storage-Auswahl (Thin-Pool bevorzugt, zu voller Thin-Pool → `dir`-Fallback, kein Storage mit genug Platz → Abbruch, inaktive Storages ignoriert), Env-Overrides, `--with-claude`, DNS-Fallback, Versions-Pin, unbekannte Option, Update (erhält Config/Passwort, startet gestoppten CT), Update ohne CT/unbekannte ID, Status, Uninstall (`JA`/`nein`/EOF/`--force`), `bash -c "$0"`-Fallback, `-- --flag`-Trenner und `--help`.
 
 Zusätzlich geprüft: `bash -n install/v2.sh`, `shellcheck -S warning install/v2.sh` (clean).
 

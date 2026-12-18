@@ -2,7 +2,7 @@
 # =============================================================================
 #  🎬 v2 – Proxmox VE One-Liner-Installer (LXC, Community-Scripts-Stil)
 #  Upstream:       https://github.com/agentnativeinc/v2 (MIT)
-#  Installer-Repo: https://github.com/HatchetMan111/v2-Proxmox
+#  Installer-Repo: https://github.com/HatchetMan111/V2-VideoServer
 #
 #  Installiert v2 (Version control for AI video projects) in einen
 #  Debian-LXC (unprivileged, systemd):
@@ -14,7 +14,7 @@
 #    - optional --with-claude: Claude Code CLI als User v2 (für die Agent-Arbeit)
 #
 #  Einzeiler (auf dem Proxmox-Host, als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)"
 #
 #  Modi: (ohne Flag) Install · --update · --status · --uninstall · --ctid N
 # =============================================================================
@@ -23,9 +23,9 @@ set -Eeuo pipefail
 # ── Konfiguration ──────────────────────────────────────────────────────────
 APP_NAME="v2"
 CT_HOSTNAME="${CT_HOSTNAME:-v2}"
-REPO_RAW="https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh"
+REPO_RAW="https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh"
 # shellcheck disable=SC2016  # bewusst single-quoted: kopierfertiger Literal-Einzeiler
-ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/v2-Proxmox/main/install/v2.sh)"'
+ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/V2-VideoServer/main/install/v2.sh)"'
 UPSTREAM_URL="https://github.com/agentnativeinc/v2"
 
 CT_USER="v2"
@@ -50,7 +50,7 @@ TZ_VALUE="${TZ_VALUE:-Europe/Berlin}"
 
 CPU="${CPU:-2}"
 RAM="${RAM:-2048}"                # MB
-DISK="${DISK:-20}"                # GB (Video-Projekte brauchen Platz)
+DISK="${DISK:-8}"                 # GB (Basis + Demo; für viel Footage per pct resize vergrößern)
 SWAP="${SWAP:-512}"               # MB
 UNPRIV="${UNPRIV:-1}"
 BRIDGE="${BRIDGE:-vmbr0}"
@@ -324,32 +324,57 @@ wait_ct_dns() {
 
 select_storage() {
   CURRENT_STAGE="Storage-Auswahl"
+  local name type status avail avail_gb entry
+  local need_kib=$(( DISK * 1024 * 1024 ))
+
   if [[ -n "$STORAGE" ]]; then
-    if ! pvesm status --content rootdir 2>/dev/null | awk 'NR>1 {print $1}' | grep -qx "$STORAGE"; then
-      die "Storage '${STORAGE}' existiert nicht oder unterstützt kein rootdir (pvesm status --content rootdir)."
+    if ! pvesm status --content rootdir 2>/dev/null \
+      | awk -v s="$STORAGE" 'NR>1 && $1==s && $3=="active" {found=1} END {exit !found}'; then
+      die "Storage '${STORAGE}' existiert nicht, ist nicht aktiv oder unterstützt kein rootdir (pvesm status --content rootdir)."
     fi
-    msg_info "Storage: ${STORAGE} (vorgegeben)"
+    avail="$(pvesm status --content rootdir 2>/dev/null | awk -v s="$STORAGE" 'NR>1 && $1==s {print $6; exit}')"
+    if [[ "$avail" =~ ^[0-9]+$ ]] && (( avail < need_kib )); then
+      msg_warn "Storage '${STORAGE}' hat nur $(( avail / 1024 / 1024 )) GB frei – ${DISK} GB gewünscht (vorgegeben, wird verwendet)."
+    else
+      msg_info "Storage: ${STORAGE} (vorgegeben)"
+    fi
     return
   fi
 
-  local -a thin=() other=()
-  local name type
-  while read -r name type; do
-    [[ -n "$name" ]] || continue
+  local -a thin=() other=() thin_low=() other_low=()
+  while read -r name type status avail; do
+    [[ -n "$name" && "$status" == "active" ]] || continue
+    [[ "$avail" =~ ^[0-9]+$ ]] || avail=0
+    avail_gb=$(( avail / 1024 / 1024 ))
     case "$type" in
-      lvmthin|zfspool|btrfs) thin+=("$name") ;;
-      dir|lvm)               other+=("$name") ;;
+      lvmthin|zfspool|btrfs)
+        if (( avail >= need_kib )); then thin+=("${name} ${avail_gb}"); else thin_low+=("${name} ${avail_gb}"); fi
+        ;;
+      dir|lvm)
+        if (( avail >= need_kib )); then other+=("${name} ${avail_gb}"); else other_low+=("${name} ${avail_gb}"); fi
+        ;;
     esac
-  done < <(pvesm status --content rootdir 2>/dev/null | awk 'NR>1 {print $1, $2}')
+  done < <(pvesm status --content rootdir 2>/dev/null | awk 'NR>1 {print $1, $2, $3, $6}')
 
   if ((${#thin[@]})); then
-    STORAGE="${thin[0]}"
-    msg_info "Storage automatisch gewählt: ${STORAGE} (Thin-Pool)"
+    entry="${thin[0]}"
+    STORAGE="${entry% *}"
+    msg_info "Storage automatisch gewählt: ${STORAGE} (Thin-Pool, ${entry##* } GB frei)"
   elif ((${#other[@]})); then
-    STORAGE="${other[0]}"
-    msg_warn "Kein Thin-Pool verfügbar – nutze '${STORAGE}'. Freien Platz prüfen!"
+    entry="${other[0]}"
+    STORAGE="${entry% *}"
+    if ((${#thin_low[@]})); then
+      msg_warn "Thin-Pool(s) zu voll für ${DISK} GB (${thin_low[*]} GB frei) – nutze '${STORAGE}' (${entry##* } GB frei)."
+    else
+      msg_warn "Kein Thin-Pool verfügbar – nutze '${STORAGE}' (${entry##* } GB frei). Freien Platz prüfen!"
+    fi
   else
-    die "Kein Storage mit rootdir-Unterstützung gefunden (pvesm status --content rootdir)."
+    local all=""
+    for entry in "${thin_low[@]}" "${other_low[@]}"; do
+      [[ -n "$entry" ]] || continue
+      all+="${entry% *} (${entry##* } GB), "
+    done
+    die "Kein Storage hat genug Platz für ${DISK} GB: ${all%, }. Kleineres DISK setzen (z. B. DISK=4) oder auf dem Host Platz schaffen."
   fi
 }
 

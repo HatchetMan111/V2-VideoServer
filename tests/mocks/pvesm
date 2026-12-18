@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
 # Mock: pvesm (Proxmox Storage Manager)
+# PVESM_THIN_FULL=1: Thin-Pool fast voll (4 GB frei)
+# PVESM_NONE_FIT=1:  kein aktiver Storage hat genug Platz (< 8 GB frei)
 set -u
 SB_STATE="${SB_STATE:?SB_STATE fehlt}"
 mkdir -p "$SB_STATE"
 echo "pvesm $*" >> "$SB_STATE/calls.log"
-cat <<'EOF'
+
+avail_local=36000000
+avail_thin=79000000
+if [[ "${PVESM_THIN_FULL:-0}" == "1" || "${PVESM_NONE_FIT:-0}" == "1" ]]; then
+  avail_thin=4000000
+fi
+if [[ "${PVESM_NONE_FIT:-0}" == "1" ]]; then
+  avail_local=4000000
+fi
+
+cat <<EOF
 Name             Type     Status           Total            Used       Available        %
-local             dir      active       40000000         4000000       36000000    10.00%
-local-lvm     lvmthin      active       80000000         1000000       79000000     1.25%
+local             dir      active       40000000         4000000       ${avail_local}    10.00%
+local-lvm     lvmthin      active       80000000         1000000       ${avail_thin}     1.25%
+remote            dir    inactive      999000000               0       999000000     0.00%
 EOF
