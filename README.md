@@ -267,7 +267,12 @@ Abgedeckt: Install happy path (Auto-ID, Thin-Storage, Flags, Dateien, Summary), 
 
 Zusätzlich geprüft: `bash -n install/v2.sh`, `shellcheck -S warning install/v2.sh` (clean).
 
-**Nicht im Mock-Harness testbar (bleibt Live-Test auf einem echten PVE-Host):** echtes `pct create`/Starten, Debian-Template-Download, echte apt-Installation, systemd-Start der Dienste, nginx-`nginx -t`/Proxy im echten CT, echtes v2-Binary gegen das Demo-Projekt sowie Reboot-Test (`pct reboot <CTID>` → Dienste wieder aktiv).
+**Live-Test auf Proxmox VE 9.1.1 (2026-12-18, ProxSmartHome):** Installer per One-Liner auf einem x86_64-Host ausgeführt → CT 125 (`v2`, IP `10.120.1.65`, Debian 13, unprivileged, `features nesting=1,keyctl=1`, `onboot=1`); Demo-Projekt mit Version `v1`; `/health` 200 mit Versions-JSON, `/` 200, Video-Range 206, Poster/Peaks 200, Kommentar-POST über nginx inkl. `Origin`-Header 200; ttyd 401 ohne / 200 mit Basic-Auth; `pct reboot` → Dienste und Endpunkte wieder aktiv; `--update` und `--status` laufen durch und erhalten Projekt + Passwort.
+
+Live gefundene und gefixte Punkte:
+- `pveam available` listet auf x86_64 auch **arm64**-Templates → `sort -V | tail -1` wählte arm64, CT startete nicht. Template-Auswahl filtert jetzt nach Host-Architektur (`amd64`/`arm64`).
+- Storage-Auswahl prüft freien Platz aktiver `rootdir`-Storages: zu voller Thin-Pool → `dir`-Fallback mit Warnung; keiner mit genug Platz → klarer Abbruch (Default-Disk deshalb 8 GB; bei sehr vollem Host `DISK=4` o. ä. setzen).
+- `find_ct_id` sucht Hostnamen schnell über `/etc/pve/lxc/*.conf` statt `pct config` für jeden CT (auf vollem Host ~60 s → <1 s).
 
 ---
 
