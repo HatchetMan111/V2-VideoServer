@@ -249,10 +249,21 @@ validate_ctid() {
 }
 
 find_ct_id() {
-  local id=""
+  local id="" f cand
+  # pct list zeigt den Hostnamen als letzte Spalte (Name)
   id="$(pct list 2>/dev/null | awk -v n="$CT_HOSTNAME" 'NR>1 && $NF == n {print $1; exit}' || true)"
-  if [[ -z "$id" ]]; then
-    local cand
+  # Schneller Fallback: Hostname direkt in /etc/pve/lxc/*.conf suchen
+  # (pct config pro CT ist auf einem vollen Host sehr langsam).
+  if [[ -z "$id" && -d /etc/pve/lxc ]]; then
+    for f in /etc/pve/lxc/*.conf; do
+      [[ -e "$f" ]] || continue
+      if grep -qE "^hostname: ${CT_HOSTNAME}\$" "$f" 2>/dev/null; then
+        id="$(basename "$f" .conf)"; break
+      fi
+    done
+  fi
+  # Portabler Fallback nur ohne pmxcfs-Verzeichnis (z. B. Testumgebung)
+  if [[ -z "$id" && ! -d /etc/pve/lxc ]]; then
     for cand in $(pct list 2>/dev/null | awk 'NR>1 {print $1}' || true); do
       if [[ "$(pct config "$cand" 2>/dev/null | awk -F': ' '/^hostname:/ {print $2; exit}' || true)" == "$CT_HOSTNAME" ]]; then
         id="$cand"; break
