@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Mock: ip – feste Container-IP 10.0.0.42
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+echo "ip $*" >> "$SB_STATE/calls.log"
+echo "2: eth0    inet 10.0.0.42/24 scope global eth0"
+echo "       valid_lft forever preferred_lft forever"

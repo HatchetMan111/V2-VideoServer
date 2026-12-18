@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Mock: ffmpeg – legt die Zieldatei (letztes Argument) an
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+echo "ffmpeg $*" >> "$SB_STATE/calls.log"
+out="${!#}"
+mkdir -p "$(dirname "$out")"
+: > "$out"
+exit 0

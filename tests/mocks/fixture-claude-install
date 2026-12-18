@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Fixture: Claude-Code-Native-Installer (schreibt nur ein Fake-Binary nach ~/.local/bin)
+set -u
+mkdir -p "$HOME/.local/bin"
+cat > "$HOME/.local/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+echo "claude-mock 9.9.9"
+EOF
+chmod 755 "$HOME/.local/bin/claude"
+if [[ -n "${SB_STATE:-}" ]]; then
+  echo "claude-installer-ok" >> "$SB_STATE/calls.log"
+fi
+exit 0

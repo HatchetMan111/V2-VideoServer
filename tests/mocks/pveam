@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Mock: pveam (Proxmox VE Appliance Manager)
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+mkdir -p "$SB_STATE"
+echo "pveam $*" >> "$SB_STATE/calls.log"
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  update) echo "update successful" ;;
+  available)
+    if [[ "${PVEAM_EMPTY:-0}" == "1" ]]; then exit 0; fi
+    [[ "${PVEAM_NO13:-0}" == "1" ]] || echo "system          debian-13-standard_13.2-1_amd64.tar.zst"
+    echo "system          debian-12-standard_12.7-1_amd64.tar.zst"
+    ;;
+  download)
+    echo "download: $*" >> "$SB_STATE/calls.log"
+    echo "${2:-}" > "$SB_STATE/template-name"
+    touch "$SB_STATE/template-downloaded"
+    echo "download finished"
+    ;;
+  list)
+    if [[ -f "$SB_STATE/template-downloaded" ]]; then
+      echo "local:vztmpl/$(cat "$SB_STATE/template-name" 2>/dev/null)"
+    fi
+    ;;
+  *)
+    echo "mock-pveam: $cmd" >&2
+    exit 2
+    ;;
+esac

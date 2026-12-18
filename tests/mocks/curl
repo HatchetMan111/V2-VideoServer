@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Mock: curl – Fixtures für Downloads, feste HTTP-Codes für Checks
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+FIXDIR="${SB_FIXTURES:?SB_FIXTURES fehlt}"
+mkdir -p "$SB_STATE"
+echo "curl $*" >> "$SB_STATE/calls.log"
+
+out=""; fmt=""; url=""; auth=0
+while (($#)); do
+  case "$1" in
+    -o) out="${2:-}"; shift 2 ;;
+    -w) fmt="${2:-}"; shift 2 ;;
+    -H) shift 2 ;;
+    -u) auth=1; shift 2 ;;
+    --max-time|-m|--retry) shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+
+if [[ "$fmt" == *http_code* ]]; then
+  code="200"
+  case "$url" in
+    *:8091*)
+      if (( auth )); then
+        if [[ "${FAIL_TTYD_AUTH:-0}" == "1" ]]; then code="401"; else code="200"; fi
+      else
+        code="401"
+      fi
+      ;;
+    */health*)
+      case "$url" in
+        *10.0.0.42*) if [[ "${FAIL_HEALTH:-0}" == "1" ]]; then code="500"; else code="200"; fi ;;
+        *)           if [[ "${FAIL_HEALTH_INNER:-0}" == "1" ]]; then code="500"; else code="200"; fi ;;
+      esac
+      ;;
+    *:18080*)
+      if [[ "${FAIL_DIFF:-0}" == "1" ]]; then code="500"; else code="200"; fi
+      ;;
+    *)
+      code="200"
+      ;;
+  esac
+  printf '%s' "$code"
+  exit 0
+fi
+
+if [[ -n "$out" ]]; then
+  case "$url" in
+    *v2.video/releases/*/checksums.txt)
+      if [[ "${BAD_V2_SUM:-0}" == "1" ]]; then
+        printf '0000000000000000000000000000000000000000000000000000000000000000  v2-linux-amd64\n0000000000000000000000000000000000000000000000000000000000000000  v2-linux-arm64\n' > "$out"
+      else
+        cp "$FIXDIR/checksums.txt" "$out"
+      fi
+      ;;
+    *v2.video/releases/*/v2-linux-*) cp "$FIXDIR/v2-bin" "$out" ;;
+    *ttyd/releases/download/*SHA256SUMS) cp "$FIXDIR/ttyd-sums.txt" "$out" ;;
+    *ttyd/releases/download/*/ttyd.*) cp "$FIXDIR/ttyd-bin" "$out" ;;
+    *) echo "mock-curl: kein Fixture für $url" >&2; exit 22 ;;
+  esac
+  exit 0
+fi
+
+# Body-Ausgabe (ohne -o/-w)
+case "$url" in
+  *claude.ai/install.sh*) cat "$FIXDIR/install-claude.sh" ;;
+  */health*)
+    case "$url" in
+      *10.0.0.42*) if [[ "${FAIL_HEALTH:-0}" == "1" ]]; then exit 22; fi ;;
+      *)           if [[ "${FAIL_HEALTH_INNER:-0}" == "1" ]]; then exit 22; fi ;;
+    esac
+    echo '{"project":"demo","versions":[{"version":"v1"}]}'
+    ;;
+  *) : ;;
+esac
+exit 0

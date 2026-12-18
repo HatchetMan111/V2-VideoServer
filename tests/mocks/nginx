@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Mock: nginx – -t prüft „Konfiguration“ (FAIL_NGINX injiziert Fehler)
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+echo "nginx $*" >> "$SB_STATE/calls.log"
+if [[ "${FAIL_NGINX:-0}" == "1" ]]; then
+  echo "nginx: configuration file test failed" >&2
+  exit 1
+fi
+exit 0

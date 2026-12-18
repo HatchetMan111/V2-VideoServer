@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Mock: id – kennt Benutzer aus $SB_STATE/users.txt
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+if (($# == 0)); then
+  echo "uid=0(root) gid=0(root)"
+  exit 0
+fi
+u="${!#}"
+if grep -qE "(^| )${u}\$" "$SB_STATE/users.txt" 2>/dev/null; then
+  echo "uid=1000(${u}) gid=1000(${u})"
+  exit 0
+fi
+exit 1

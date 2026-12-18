@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Mock: pvesm (Proxmox Storage Manager)
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+mkdir -p "$SB_STATE"
+echo "pvesm $*" >> "$SB_STATE/calls.log"
+cat <<'EOF'
+Name             Type     Status           Total            Used       Available        %
+local             dir      active       40000000         4000000       36000000    10.00%
+local-lvm     lvmthin      active       80000000         1000000       79000000     1.25%
+EOF

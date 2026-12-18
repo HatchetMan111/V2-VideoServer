@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Mock: su – führt das -c-Kommando direkt als aktueller Benutzer aus
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+echo "su $*" >> "$SB_STATE/calls.log"
+cmd=""
+prev=""
+for a in "$@"; do
+  if [[ "$prev" == "-c" || "$prev" == "--command" ]]; then cmd="$a"; break; fi
+  prev="$a"
+done
+[[ -z "$cmd" ]] && exit 0
+exec bash -c "$cmd"

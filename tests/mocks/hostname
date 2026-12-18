@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Mock: hostname – feste Fake-IP für -I
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+echo "hostname $*" >> "$SB_STATE/calls.log"
+for a in "$@"; do
+  if [[ "$a" == "-I" ]]; then
+    echo "10.0.0.42"
+    exit 0
+  fi
+done
+echo "v2-mock"

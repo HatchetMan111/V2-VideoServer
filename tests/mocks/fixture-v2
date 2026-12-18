@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Fixture: Fake-v2-CLI für den Mock-Harness (wird als Release-Binary „installiert“)
+set -u
+SB_STATE="${SB_STATE:-/tmp/mock-v2-state}"
+mkdir -p "$SB_STATE"
+echo "v2 $*" >> "$SB_STATE/calls.log"
+cmd="${1:-}"
+case "$cmd" in
+  --version) echo "v2 version v0.12.6" ;;
+  init)
+    mkdir -p .v2/objects out assets/imported assets/generated assets/scratch src scripts
+    printf '{}\n' > .v2/assets.json
+    printf '{\n  "assemble": "",\n  "render": "out/final.mp4"\n}\n' > .v2/config.json
+    : > AGENTS.md
+    echo "v2 project ready in $PWD"
+    ;;
+  log)
+    if [[ -f .v2/commit.json ]]; then
+      echo "v1  2026-12-18 12:00:00 UTC  Demo: erstes Beispielvideo"
+    fi
+    ;;
+  save)
+    mkdir -p .v2
+    printf '{"version":"v1"}\n' > .v2/commit.json
+    echo "saved v1 (6 files, 1 binaries)"
+    ;;
+  *) : ;;
+esac
+exit 0

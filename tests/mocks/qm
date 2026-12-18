@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Mock: qm – keine VMs vorhanden
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+echo "qm $*" >> "$SB_STATE/calls.log"
+case "${1:-}" in
+  list) echo "      VMID NAME                 STATUS     MEM(MB)    BOOTDISK(GB) PID" ;;
+  status) echo "Configuration file 'nodes/pve/qemu-server/${2:-0}.conf' does not exist" >&2; exit 1 ;;
+  *) exit 0 ;;
+esac

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Mock: getent – DNS-Check mit Zähler (DNS_FAIL_N Fehlschläge, dann Erfolg)
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+mkdir -p "$SB_STATE"
+echo "getent $*" >> "$SB_STATE/calls.log"
+if [[ "${1:-}" == "hosts" ]]; then
+  if [[ ! -f "$SB_STATE/dns-fail-n" ]]; then
+    echo "${DNS_FAIL_N:-0}" > "$SB_STATE/dns-fail-n"
+  fi
+  n="$(cat "$SB_STATE/dns-fail-n")"
+  if [[ "${n:-0}" -gt 0 ]]; then
+    echo "$((n - 1))" > "$SB_STATE/dns-fail-n"
+    exit 2
+  fi
+  echo "1.2.3.4      ${2:-deb.debian.org}"
+  exit 0
+fi
+exit 0

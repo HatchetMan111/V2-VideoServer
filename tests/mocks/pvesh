@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Mock: pvesh – nächste freie VMID ist 102
+set -u
+SB_STATE="${SB_STATE:?SB_STATE fehlt}"
+echo "pvesh $*" >> "$SB_STATE/calls.log"
+case "$*" in
+  *nextid*) printf '"102"\n' ;;
+  *) printf '{}\n' ;;
+esac

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Fixture: Fake-ttyd-Binary
+set -u
+if [[ -n "${SB_STATE:-}" ]]; then
+  echo "ttyd $*" >> "$SB_STATE/calls.log" 2>/dev/null || true
+fi
+case "${1:-}" in
+  -v|--version) echo "ttyd version 1.7.7-40e79c7" ;;
+  *) : ;;
+esac
+exit 0
