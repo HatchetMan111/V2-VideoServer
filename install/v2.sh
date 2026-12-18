@@ -380,16 +380,26 @@ select_storage() {
 
 select_template() {
   CURRENT_STAGE="Template"
+  local host_arch
+  case "$(uname -m)" in
+    x86_64|amd64)  host_arch="amd64" ;;
+    aarch64|arm64) host_arch="arm64" ;;
+    *) host_arch="$(dpkg --print-architecture 2>/dev/null || true)" ;;
+  esac
+  [[ -n "$host_arch" ]] || die "Host-Architektur nicht erkannt (uname -m: $(uname -m))."
+
   msg_info "Aktualisiere Template-Liste (pveam update)"
   pveam update >/dev/null 2>&1 || msg_warn "pveam update fehlgeschlagen – nutze vorhandene Template-Liste"
 
   local ver tpl="" available
   available="$(pveam available --section system 2>/dev/null || true)"
   for ver in 13 12; do
-    tpl="$(awk -v p="^debian-${ver}-standard_" '$2 ~ p {print $2}' <<<"$available" | sort -V | tail -n1 || true)"
+    # Nur Templates für die Host-Architektur (pveam listet auch arm64 auf x86_64!)
+    tpl="$(awk -v p="^debian-${ver}-standard_" -v a="_${host_arch}.tar" \
+      '$2 ~ p && index($2, a) {print $2}' <<<"$available" | sort -V | tail -n1 || true)"
     [[ -n "$tpl" ]] && break
   done
-  [[ -n "$tpl" ]] || die "Kein debian-13/debian-12-standard Template verfügbar (pveam available --section system)."
+  [[ -n "$tpl" ]] || die "Kein debian-13/debian-12-standard Template für ${host_arch} verfügbar (pveam available --section system)."
 
   msg_info "Lade Template ${tpl}"
   pveam download local "$tpl" >/dev/null 2>&1 || true
@@ -426,18 +436,23 @@ create_container() {
 
   msg_info "Erstelle Container ${CT_ID}: ${CPU} vCPU, ${RAM} MB RAM, ${DISK} GB Disk, Storage ${STORAGE}"
   pct create "${args[@]}"
-  msg_ok "Container ${CT_ID} erstellt und gestartet"
+  msg_ok "Container ${CT_ID} erstellt"
 }
 
 wait_for_container() {
   CURRENT_STAGE="Container-Start"
   local i ip st=""
-  for ((i=1; i<=60; i++)); do
+  for ((i=1; i<=20; i++)); do
     st="$(pct status "$CT_ID" 2>/dev/null | awk '{print $2}' || true)"
     [[ "$st" == "running" ]] && break
     sleep 1
   done
-  [[ "$st" == "running" ]] || die "Container ${CT_ID} läuft nach 60 s nicht (Status: ${st:-unbekannt})."
+  if [[ "$st" != "running" ]]; then
+    msg_warn "Container ${CT_ID} läuft nicht (Status: ${st:-unbekannt}) – Startversuch mit Diagnose …"
+    pct start "$CT_ID" 2>&1 | sed 's/^/    │ /' || true
+    st="$(pct status "$CT_ID" 2>/dev/null | awk '{print $2}' || true)"
+    [[ "$st" == "running" ]] || die "Container ${CT_ID} startet nicht (Status: ${st:-unbekannt}; siehe Ausgabe oben)."
+  fi
 
   for ((i=1; i<=90; i++)); do
     ip="$(get_ct_ip)"

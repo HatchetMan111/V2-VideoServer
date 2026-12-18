@@ -169,7 +169,7 @@ expect_contains "start 1" "$(cat "$SB/state/create-args.txt")" "--start 1"
 expect_contains "hostname v2" "$(cat "$SB/state/create-args.txt")" "--hostname v2"
 expect_contains "net0 dhcp" "$(cat "$SB/state/create-args.txt")" "--net0 name=eth0,bridge=vmbr0,ip=dhcp"
 expect_contains "Root-Passwort gesetzt" "$(cat "$SB/state/create-args.txt")" "--password"
-expect_calls "Debian-13-Template geladen" "download local debian-13-standard_13.2-1_amd64.tar.zst"
+expect_calls "Debian-13-Template geladen (amd64, nicht arm64)" "download local debian-13-standard_13.6-1_amd64.tar.zst"
 expect_calls "User v2 angelegt" "useradd -m -U -s /bin/bash -d $CT_USER_HOME v2"
 expect_calls "v2-Release geladen" "v2.video/releases/latest/v2-linux-amd64"
 expect_calls "Checksums geladen" "v2.video/releases/latest/checksums.txt"
@@ -276,11 +276,11 @@ expect_contains "ttyd-Auth-Fehler" "$OUT" "ttyd-Login funktioniert nicht"
 
 run_case "install_template_fallback_debian12" 'bash "$INSTALLER"' '' 'PVEAM_NO13=1'
 expect_rc "rc=0" 0 "$RC"
-expect_calls "Debian-12-Template gewählt" "download local debian-12-standard"
+expect_calls "Debian-12-Template gewählt (amd64)" "download local debian-12-standard_12.7-1_amd64.tar.zst"
 
 run_case "install_kein_template_stirbt" 'bash "$INSTALLER"' '' 'PVEAM_EMPTY=1'
 expect_rc "rc nz" nz "$RC"
-expect_contains "Template-Fehler" "$OUT" "Kein debian-13/debian-12-standard Template"
+expect_contains "Template-Fehler" "$OUT" "Kein debian-13/debian-12-standard Template für amd64 verfügbar"
 
 run_case "install_thin_zu_voll_nutzt_dir_storage" 'bash "$INSTALLER"' '' 'PVESM_THIN_FULL=1'
 expect_rc "rc=0" 0 "$RC"
